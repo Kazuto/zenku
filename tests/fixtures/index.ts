@@ -3,4 +3,4 @@
  * Exports all test fixtures for easy importing
  */
 
-export * from './sudoku-grids'
+export * from './sudoku-grids';
