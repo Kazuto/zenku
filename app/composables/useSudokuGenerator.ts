@@ -122,74 +122,314 @@ export const useSudokuGenerator = () => {
     return puzzle;
   };
 
-  // Samurai Sudoku generation
+  // Overlap region definitions for Samurai Sudoku
+  interface OverlapRegion {
+    sourceGrid: number;
+    targetGrid: number;
+    sourceStartRow: number;
+    sourceStartCol: number;
+    targetStartRow: number;
+    targetStartCol: number;
+  }
+
+  // Corrected overlap mappings for Samurai layout
+  // Grid layout: 0=top-left, 1=top-right, 2=center, 3=bottom-left, 4=bottom-right
+  const getOverlapRegions = (): OverlapRegion[] => [
+    {
+      // Top-left grid overlaps with center grid
+      sourceGrid: 0,
+      targetGrid: 2,
+      sourceStartRow: 6, // Bottom-right 3x3 of top-left grid
+      sourceStartCol: 6,
+      targetStartRow: 0, // Top-left 3x3 of center grid
+      targetStartCol: 0,
+    },
+    {
+      // Top-right grid overlaps with center grid
+      sourceGrid: 1,
+      targetGrid: 2,
+      sourceStartRow: 6, // Bottom-left 3x3 of top-right grid
+      sourceStartCol: 0,
+      targetStartRow: 0, // Top-right 3x3 of center grid
+      targetStartCol: 6,
+    },
+    {
+      // Bottom-left grid overlaps with center grid
+      sourceGrid: 3,
+      targetGrid: 2,
+      sourceStartRow: 0, // Top-right 3x3 of bottom-left grid
+      sourceStartCol: 6,
+      targetStartRow: 6, // Bottom-left 3x3 of center grid
+      targetStartCol: 0,
+    },
+    {
+      // Bottom-right grid overlaps with center grid
+      sourceGrid: 4,
+      targetGrid: 2,
+      sourceStartRow: 0, // Top-left 3x3 of bottom-right grid
+      sourceStartCol: 0,
+      targetStartRow: 6, // Bottom-right 3x3 of center grid
+      targetStartCol: 6,
+    },
+  ];
+
+  // Apply overlap constraints between two grids
+  const applyOverlapConstraint = (
+    grids: number[][],
+    overlap: OverlapRegion,
+  ): boolean => {
+    const sourceGrid = grids[overlap.sourceGrid];
+    const targetGrid = grids[overlap.targetGrid];
+
+    if (!sourceGrid || !targetGrid) {
+      return false;
+    }
+
+    // Bounds checking
+    if (
+      overlap.sourceStartRow < 0 ||
+      overlap.sourceStartRow + 3 > 9 ||
+      overlap.sourceStartCol < 0 ||
+      overlap.sourceStartCol + 3 > 9 ||
+      overlap.targetStartRow < 0 ||
+      overlap.targetStartRow + 3 > 9 ||
+      overlap.targetStartCol < 0 ||
+      overlap.targetStartCol + 3 > 9
+    ) {
+      return false;
+    }
+
+    // Copy values from target grid to source grid overlap region
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 3; j++) {
+        const targetRow = overlap.targetStartRow + i;
+        const targetCol = overlap.targetStartCol + j;
+        const sourceRow = overlap.sourceStartRow + i;
+        const sourceCol = overlap.sourceStartCol + j;
+
+        const targetIndex = targetRow * 9 + targetCol;
+        const sourceIndex = sourceRow * 9 + sourceCol;
+
+        const targetValue = targetGrid[targetIndex];
+        if (targetValue !== undefined) {
+          sourceGrid[sourceIndex] = targetValue;
+        }
+      }
+    }
+
+    return true;
+  };
+
+  // Generate a connected grid that respects overlap constraints
+  const generateConnectedGrid = (
+    centerGrid: number[],
+    overlap: OverlapRegion,
+  ): number[] | null => {
+    const maxAttempts = 100;
+    
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const grid = new Array(81).fill(0);
+      
+      // First, copy the overlap region from center grid
+      for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < 3; j++) {
+          const centerRow = overlap.targetStartRow + i;
+          const centerCol = overlap.targetStartCol + j;
+          const gridRow = overlap.sourceStartRow + i;
+          const gridCol = overlap.sourceStartCol + j;
+          
+          const centerIndex = centerRow * 9 + centerCol;
+          const gridIndex = gridRow * 9 + gridCol;
+          
+          const centerValue = centerGrid[centerIndex];
+          if (centerValue !== undefined) {
+            grid[gridIndex] = centerValue;
+          }
+        }
+      }
+      
+      // Fill diagonal boxes that don't conflict with overlap region
+      for (let boxRow = 0; boxRow < 9; boxRow += 3) {
+        for (let boxCol = 0; boxCol < 9; boxCol += 3) {
+          // Skip the overlap region
+          if (
+            boxRow === overlap.sourceStartRow &&
+            boxCol === overlap.sourceStartCol
+          ) {
+            continue;
+          }
+          
+          // Check if this box is completely empty
+          let isEmpty = true;
+          for (let i = 0; i < 3; i++) {
+            for (let j = 0; j < 3; j++) {
+              if (grid[(boxRow + i) * 9 + (boxCol + j)] !== 0) {
+                isEmpty = false;
+                break;
+              }
+            }
+            if (!isEmpty) break;
+          }
+          
+          if (isEmpty) {
+            fillBox(grid, boxRow, boxCol);
+          }
+        }
+      }
+      
+      // Try to solve the remaining cells
+      if (solveSudoku(grid)) {
+        return grid;
+      }
+    }
+    
+    return null; // Failed to generate valid grid
+  };
+
+  // Constraint-aware Samurai Sudoku generation
   const generateSamuraiSudoku = (): {
     puzzle: number[][];
     solution: number[][];
   } => {
-    // Generate 5 complete grids
+    const maxAttempts = 10;
+    
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      // Step 1: Generate center grid first (serves as constraint anchor)
+      const centerGrid = generateCompleteSudoku();
+      const grids: number[][] = [
+        new Array(81).fill(0), // top-left
+        new Array(81).fill(0), // top-right
+        centerGrid,             // center
+        new Array(81).fill(0), // bottom-left
+        new Array(81).fill(0), // bottom-right
+      ];
+      
+      // Step 2: Generate connected grids with overlap constraints
+      const overlapRegions = getOverlapRegions();
+      let allGridsGenerated = true;
+      
+      for (const overlap of overlapRegions) {
+        const connectedGrid = generateConnectedGrid(centerGrid, overlap);
+        if (!connectedGrid) {
+          allGridsGenerated = false;
+          break;
+        }
+        grids[overlap.sourceGrid] = connectedGrid;
+      }
+      
+      if (allGridsGenerated) {
+        return { solution: grids, puzzle: grids.map((grid) => [...grid]) };
+      }
+    }
+    
+    // Fallback: if constraint-aware generation fails, use the old method
+    // This ensures we always return something, even if not optimal
+    console.warn('Constraint-aware Samurai generation failed, using fallback method');
     const grids = Array.from({ length: 5 }, () => generateCompleteSudoku());
-
-    // Apply overlapping constraints for Samurai pattern
-    // Grid layout: 0=top-left, 1=top-right, 2=center, 3=bottom-left, 4=bottom-right
-
-    // Overlap top-left (0) with center (2) - bottom-right of 0 = top-left of 2
-    for (let i = 0; i < 3; i++) {
-      for (let j = 0; j < 3; j++) {
-        const centerGrid = grids[2];
-        const topLeftGrid = grids[0];
-        if (centerGrid && topLeftGrid) {
-          const value = centerGrid[i * 9 + j]; // Top-left of center
-          if (value !== undefined) {
-            topLeftGrid[(i + 6) * 9 + (j + 6)] = value; // Bottom-right of top-left
-          }
-        }
-      }
+    const overlapRegions = getOverlapRegions();
+    
+    for (const overlap of overlapRegions) {
+      applyOverlapConstraint(grids, overlap);
     }
-
-    // Overlap top-right (1) with center (2) - bottom-left of 1 = top-right of 2
-    for (let i = 0; i < 3; i++) {
-      for (let j = 0; j < 3; j++) {
-        const centerGrid = grids[2];
-        const topRightGrid = grids[1];
-        if (centerGrid && topRightGrid) {
-          const value = centerGrid[i * 9 + (j + 6)]; // Top-right of center
-          if (value !== undefined) {
-            topRightGrid[(i + 6) * 9 + j] = value; // Bottom-left of top-right
-          }
-        }
-      }
-    }
-
-    // Overlap bottom-left (3) with center (2) - top-right of 3 = bottom-left of 2
-    for (let i = 0; i < 3; i++) {
-      for (let j = 0; j < 3; j++) {
-        const centerGrid = grids[2];
-        const bottomLeftGrid = grids[3];
-        if (centerGrid && bottomLeftGrid) {
-          const value = centerGrid[(i + 6) * 9 + j]; // Bottom-left of center
-          if (value !== undefined) {
-            bottomLeftGrid[i * 9 + (j + 6)] = value; // Top-right of bottom-left
-          }
-        }
-      }
-    }
-
-    // Overlap bottom-right (4) with center (2) - top-left of 4 = bottom-right of 2
-    for (let i = 0; i < 3; i++) {
-      for (let j = 0; j < 3; j++) {
-        const centerGrid = grids[2];
-        const bottomRightGrid = grids[4];
-        if (centerGrid && bottomRightGrid) {
-          const value = centerGrid[(i + 6) * 9 + (j + 6)]; // Bottom-right of center
-          if (value !== undefined) {
-            bottomRightGrid[i * 9 + j] = value; // Top-left of bottom-right
-          }
-        }
-      }
-    }
-
+    
     return { solution: grids, puzzle: grids.map((grid) => [...grid]) };
+  };
+
+  // Validate individual grid within Samurai puzzle
+  const validateIndividualGridInSamurai = (grid: number[]): boolean => {
+    // Check if grid has valid dimensions
+    if (!grid || grid.length !== 81) {
+      return false;
+    }
+
+    // Check each filled cell for validity
+    for (let i = 0; i < 81; i++) {
+      const row = Math.floor(i / 9);
+      const col = i % 9;
+      const num = grid[i];
+
+      // Skip empty cells
+      if (num === 0) continue;
+
+      // Check if number is valid (1-9)
+      if (num < 1 || num > 9) {
+        return false;
+      }
+
+      // Create a temporary grid without the current cell to test validity
+      const tempGrid = [...grid];
+      tempGrid[i] = 0;
+
+      // Check if placing this number at this position is valid
+      if (!isValid(tempGrid, row, col, num)) {
+        return false;
+      }
+    }
+
+    return true;
+  };
+
+  // Validate overlap consistency between connected grids
+  const validateOverlapConsistency = (grids: number[][]): boolean => {
+    if (!grids || grids.length !== 5) {
+      return false;
+    }
+
+    const overlapRegions = getOverlapRegions();
+
+    for (const overlap of overlapRegions) {
+      const sourceGrid = grids[overlap.sourceGrid];
+      const targetGrid = grids[overlap.targetGrid];
+
+      if (!sourceGrid || !targetGrid) {
+        return false;
+      }
+
+      // Check each cell in the overlap region
+      for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < 3; j++) {
+          const sourceRow = overlap.sourceStartRow + i;
+          const sourceCol = overlap.sourceStartCol + j;
+          const targetRow = overlap.targetStartRow + i;
+          const targetCol = overlap.targetStartCol + j;
+
+          const sourceIndex = sourceRow * 9 + sourceCol;
+          const targetIndex = targetRow * 9 + targetCol;
+
+          const sourceValue = sourceGrid[sourceIndex];
+          const targetValue = targetGrid[targetIndex];
+
+          // Both cells must have the same value (including 0 for empty)
+          if (sourceValue !== targetValue) {
+            return false;
+          }
+        }
+      }
+    }
+
+    return true;
+  };
+
+  // Validate complete Samurai puzzle
+  const validateSamuraiPuzzle = (grids: number[][]): boolean => {
+    // Check basic structure
+    if (!grids || grids.length !== 5) {
+      return false;
+    }
+
+    // Validate each individual grid
+    for (let i = 0; i < 5; i++) {
+      if (!validateIndividualGridInSamurai(grids[i]!)) {
+        return false;
+      }
+    }
+
+    // Validate overlap consistency
+    if (!validateOverlapConsistency(grids)) {
+      return false;
+    }
+
+    return true;
   };
 
   // Create Samurai puzzle by removing numbers
@@ -329,5 +569,10 @@ export const useSudokuGenerator = () => {
     solveSudoku,
     generateSamuraiSudoku,
     createSamuraiPuzzle,
+
+    // Samurai validation functions
+    validateSamuraiPuzzle,
+    validateOverlapConsistency,
+    validateIndividualGridInSamurai,
   };
 };
