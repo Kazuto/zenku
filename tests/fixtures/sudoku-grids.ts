@@ -1,4 +1,4 @@
-import type { TestSudokuGrid, SamuraiTestGrid } from "#shared/types/testing";
+import type { TestSudokuGrid, SamuraiTestGrid } from "../../shared/types/testing";
 
 /**
  * Pre-generated valid Sudoku grids for consistent testing

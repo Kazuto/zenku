@@ -8,7 +8,7 @@ import type {
     TestInput,
     TestExpected,
     SudokuTestCase
-} from "#shared/types/testing";
+} from "../../shared/types/testing";
 
 /**
  * Validates if a Sudoku grid follows all Sudoku rules
