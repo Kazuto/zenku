@@ -1,3 +1,5 @@
+import { ref, computed, readonly } from 'vue';
+
 export const useGenerationProgress = () => {
   const isGenerating = ref<boolean>(false);
   const current = ref<number>(0);

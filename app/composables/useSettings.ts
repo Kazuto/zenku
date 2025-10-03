@@ -1,3 +1,4 @@
+import { ref, computed, watch } from 'vue';
 import type { DifficultyLevel, PuzzleType, DifficultySettings } from "#shared/types/sudoku";
 
 export const useSettings = () => {

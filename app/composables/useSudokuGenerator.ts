@@ -6,7 +6,7 @@ import type {
   PuzzleStats 
 } from "#shared/types/sudoku";
 
-import { ref } from "vue";
+import { ref, nextTick } from "vue";
 
 export const useSudokuGenerator = () => {
   const puzzles = ref<AnyPuzzle[]>([]);
