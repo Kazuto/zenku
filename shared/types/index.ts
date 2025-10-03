@@ -5,3 +5,6 @@
 
 // Core Sudoku types
 export * from "./sudoku";
+
+// Testing types
+export * from "./testing";

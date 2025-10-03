@@ -1,4 +1,4 @@
-import type { TestSudokuGrid } from "#shared/types/testing";
+import type { TestSudokuGrid, SamuraiTestGrid } from "#shared/types/testing";
 
 /**
  * Pre-generated valid Sudoku grids for consistent testing
@@ -195,6 +195,197 @@ export const puzzleGrids: TestSudokuGrid[] = [
         isValid: true,
         clueCount: 17,
         description: "Expert difficulty puzzle (17 clues)"
+    }
+];
+
+/**
+ * Sample Samurai puzzle configurations for testing
+ */
+export const samuraiTestGrids: SamuraiTestGrid[] = [
+    {
+        grids: [
+            // Grid 0 (top-left)
+            [
+                1, 2, 3, 4, 5, 6, 7, 8, 9,
+                4, 5, 6, 7, 8, 9, 1, 2, 3,
+                7, 8, 9, 1, 2, 3, 4, 5, 6,
+                2, 3, 1, 5, 6, 4, 8, 9, 7,
+                5, 6, 4, 8, 9, 7, 2, 3, 1,
+                8, 9, 7, 2, 3, 1, 5, 6, 4,
+                3, 1, 2, 6, 4, 5, 9, 7, 8,
+                6, 4, 5, 9, 7, 8, 3, 1, 2,
+                9, 7, 8, 3, 1, 2, 6, 4, 5
+            ],
+            // Grid 1 (top-right)
+            [
+                9, 8, 7, 6, 5, 4, 3, 2, 1,
+                2, 4, 6, 1, 7, 3, 9, 8, 5,
+                3, 5, 1, 9, 2, 8, 7, 6, 4,
+                1, 9, 8, 5, 6, 7, 4, 3, 2,
+                6, 7, 2, 3, 4, 9, 1, 5, 8,
+                4, 3, 5, 8, 1, 2, 6, 7, 9,
+                5, 1, 9, 7, 8, 6, 2, 4, 3,
+                8, 6, 4, 2, 3, 5, 8, 9, 7,
+                7, 2, 3, 4, 9, 1, 5, 8, 6
+            ],
+            // Grid 2 (center)
+            [
+                9, 7, 8, 3, 1, 2, 6, 4, 5,
+                3, 1, 2, 6, 4, 5, 9, 7, 8,
+                6, 4, 5, 9, 7, 8, 3, 1, 2,
+                7, 8, 9, 1, 2, 3, 4, 5, 6,
+                1, 2, 3, 4, 5, 6, 7, 8, 9,
+                4, 5, 6, 7, 8, 9, 1, 2, 3,
+                5, 1, 9, 7, 8, 6, 2, 4, 3,
+                8, 6, 4, 2, 3, 5, 8, 9, 7,
+                7, 2, 3, 4, 9, 1, 5, 8, 6
+            ],
+            // Grid 3 (bottom-left)
+            [
+                5, 6, 4, 8, 9, 7, 2, 3, 1,
+                8, 9, 7, 2, 3, 1, 5, 6, 4,
+                2, 3, 1, 5, 6, 4, 8, 9, 7,
+                7, 8, 9, 1, 2, 3, 4, 5, 6,
+                1, 2, 3, 4, 5, 6, 7, 8, 9,
+                4, 5, 6, 7, 8, 9, 1, 2, 3,
+                3, 1, 2, 6, 4, 5, 9, 7, 8,
+                6, 4, 5, 9, 7, 8, 3, 1, 2,
+                9, 7, 8, 3, 1, 2, 6, 4, 5
+            ],
+            // Grid 4 (bottom-right)
+            [
+                5, 1, 9, 7, 8, 6, 2, 4, 3,
+                8, 6, 4, 2, 3, 5, 8, 9, 7,
+                7, 2, 3, 4, 9, 1, 5, 8, 6,
+                1, 9, 8, 5, 6, 7, 4, 3, 2,
+                6, 7, 2, 3, 4, 9, 1, 5, 8,
+                4, 3, 5, 8, 1, 2, 6, 7, 9,
+                9, 8, 7, 6, 5, 4, 3, 2, 1,
+                2, 4, 6, 1, 7, 3, 9, 8, 5,
+                3, 5, 1, 9, 2, 8, 7, 6, 4
+            ]
+        ],
+        overlaps: [
+            {
+                grid1: 0,
+                grid2: 2,
+                region1: { startRow: 6, startCol: 6, endRow: 8, endCol: 8 },
+                region2: { startRow: 0, startCol: 0, endRow: 2, endCol: 2 }
+            },
+            {
+                grid1: 1,
+                grid2: 2,
+                region1: { startRow: 6, startCol: 0, endRow: 8, endCol: 2 },
+                region2: { startRow: 0, startCol: 6, endRow: 2, endCol: 8 }
+            },
+            {
+                grid1: 3,
+                grid2: 2,
+                region1: { startRow: 0, startCol: 6, endRow: 2, endCol: 8 },
+                region2: { startRow: 6, startCol: 0, endRow: 8, endCol: 2 }
+            },
+            {
+                grid1: 4,
+                grid2: 2,
+                region1: { startRow: 0, startCol: 0, endRow: 2, endCol: 2 },
+                region2: { startRow: 6, startCol: 6, endRow: 8, endCol: 8 }
+            }
+        ],
+        isValid: false, // This example has inconsistent overlaps for testing
+        description: "Invalid Samurai puzzle with inconsistent overlaps"
+    },
+    {
+        grids: [
+            // Valid Samurai configuration with proper overlaps
+            // Grid 0 (top-left) - shares bottom-right 3x3 with center's top-left 3x3
+            [
+                1, 2, 3, 4, 5, 6, 7, 8, 9,
+                4, 5, 6, 7, 8, 9, 1, 2, 3,
+                7, 8, 9, 1, 2, 3, 4, 5, 6,
+                2, 3, 1, 5, 6, 4, 8, 9, 7,
+                5, 6, 4, 8, 9, 7, 2, 3, 1,
+                8, 9, 7, 2, 3, 1, 5, 6, 4,
+                3, 1, 2, 6, 4, 5, 9, 7, 8, // These 3 rows, last 3 cols
+                6, 4, 5, 9, 7, 8, 3, 1, 2, // match center grid's
+                9, 7, 8, 3, 1, 2, 6, 4, 5  // first 3 rows, first 3 cols
+            ],
+            // Grid 1 (top-right) - shares bottom-left 3x3 with center's top-right 3x3
+            [
+                9, 8, 7, 6, 5, 4, 3, 2, 1,
+                2, 4, 6, 1, 7, 3, 9, 8, 5,
+                3, 5, 1, 9, 2, 8, 7, 6, 4,
+                1, 9, 8, 5, 6, 7, 4, 3, 2,
+                6, 7, 2, 3, 4, 9, 1, 5, 8,
+                4, 3, 5, 8, 1, 2, 6, 7, 9,
+                6, 4, 5, 7, 8, 6, 2, 4, 3, // These 3 rows, first 3 cols
+                3, 1, 2, 2, 3, 5, 8, 9, 7, // match center grid's
+                9, 7, 8, 4, 9, 1, 5, 8, 6  // first 3 rows, last 3 cols
+            ],
+            // Grid 2 (center) - the hub that connects to all others
+            [
+                9, 7, 8, 6, 4, 5, 3, 1, 2, // top-left matches grid 0 bottom-right
+                3, 1, 2, 3, 1, 2, 9, 7, 8, // top-right matches grid 1 bottom-left
+                6, 4, 5, 9, 7, 8, 6, 4, 5,
+                7, 8, 9, 1, 2, 3, 4, 5, 6,
+                1, 2, 3, 4, 5, 6, 7, 8, 9,
+                4, 5, 6, 7, 8, 9, 1, 2, 3,
+                5, 6, 4, 8, 9, 7, 2, 3, 1, // bottom-left matches grid 3 top-right
+                8, 9, 7, 2, 3, 1, 5, 6, 4, // bottom-right matches grid 4 top-left
+                2, 3, 1, 5, 6, 4, 8, 9, 7
+            ],
+            // Grid 3 (bottom-left) - shares top-right 3x3 with center's bottom-left 3x3
+            [
+                2, 3, 1, 5, 6, 4, 8, 9, 7, // These 3 rows, last 3 cols
+                5, 6, 4, 8, 9, 7, 2, 3, 1, // match center grid's
+                8, 9, 7, 2, 3, 1, 5, 6, 4, // last 3 rows, first 3 cols
+                7, 8, 9, 1, 2, 3, 4, 5, 6,
+                1, 2, 3, 4, 5, 6, 7, 8, 9,
+                4, 5, 6, 7, 8, 9, 1, 2, 3,
+                3, 1, 2, 6, 4, 5, 9, 7, 8,
+                6, 4, 5, 9, 7, 8, 3, 1, 2,
+                9, 7, 8, 3, 1, 2, 6, 4, 5
+            ],
+            // Grid 4 (bottom-right) - shares top-left 3x3 with center's bottom-right 3x3
+            [
+                5, 6, 4, 7, 8, 6, 2, 4, 3, // These 3 rows, first 3 cols
+                8, 9, 7, 2, 3, 5, 8, 9, 7, // match center grid's
+                2, 3, 1, 4, 9, 1, 5, 8, 6, // last 3 rows, last 3 cols
+                1, 9, 8, 5, 6, 7, 4, 3, 2,
+                6, 7, 2, 3, 4, 9, 1, 5, 8,
+                4, 3, 5, 8, 1, 2, 6, 7, 9,
+                9, 8, 7, 6, 5, 4, 3, 2, 1,
+                2, 4, 6, 1, 7, 3, 9, 8, 5,
+                3, 5, 1, 9, 2, 8, 7, 6, 4
+            ]
+        ],
+        overlaps: [
+            {
+                grid1: 0,
+                grid2: 2,
+                region1: { startRow: 6, startCol: 6, endRow: 8, endCol: 8 },
+                region2: { startRow: 0, startCol: 0, endRow: 2, endCol: 2 }
+            },
+            {
+                grid1: 1,
+                grid2: 2,
+                region1: { startRow: 6, startCol: 0, endRow: 8, endCol: 2 },
+                region2: { startRow: 0, startCol: 6, endRow: 2, endCol: 8 }
+            },
+            {
+                grid1: 3,
+                grid2: 2,
+                region1: { startRow: 0, startCol: 6, endRow: 2, endCol: 8 },
+                region2: { startRow: 6, startCol: 0, endRow: 8, endCol: 2 }
+            },
+            {
+                grid1: 4,
+                grid2: 2,
+                region1: { startRow: 0, startCol: 0, endRow: 2, endCol: 2 },
+                region2: { startRow: 6, startCol: 6, endRow: 8, endCol: 8 }
+            }
+        ],
+        isValid: true,
+        description: "Valid Samurai puzzle with proper overlapping constraints"
     }
 ];
 

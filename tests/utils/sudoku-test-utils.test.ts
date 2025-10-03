@@ -3,13 +3,20 @@ import {
     validateSudokuGrid,
     isValidPlacement,
     countClues,
+    countSamuraiClues,
     compareGrids,
+    compareSamuraiGrids,
     generateKnownValidGrid,
     generateKnownInvalidGrid,
     createTestPuzzle,
+    validateSamuraiOverlaps,
+    validateSamuraiIndividualGrids,
+    validateSamuraiPuzzle,
     calculatePuzzleStats,
     cloneGrid,
+    cloneSamuraiGrids,
     isGridComplete,
+    areSamuraiGridsComplete
 } from './sudoku-test-utils'
 
 describe('Sudoku Test Utilities', () => {
@@ -82,6 +89,17 @@ describe('Sudoku Test Utilities', () => {
         })
     })
 
+    describe('countSamuraiClues', () => {
+        it('should count clues across multiple grids', () => {
+            const grids = [
+                Array(81).fill(1), // 81 clues
+                Array(81).fill(0), // 0 clues
+                [1, 2, 3, ...Array(78).fill(0)] // 3 clues
+            ]
+            expect(countSamuraiClues(grids)).toBe(84)
+        })
+    })
+
     describe('compareGrids', () => {
         it('should return true for identical grids', () => {
             const grid1 = [1, 2, 3, 4, 5]
@@ -99,6 +117,20 @@ describe('Sudoku Test Utilities', () => {
             const grid1 = [1, 2, 3]
             const grid2 = [1, 2, 3, 4]
             expect(compareGrids(grid1, grid2)).toBe(false)
+        })
+    })
+
+    describe('compareSamuraiGrids', () => {
+        it('should return true for identical Samurai grids', () => {
+            const grids1 = [[1, 2, 3], [4, 5, 6]]
+            const grids2 = [[1, 2, 3], [4, 5, 6]]
+            expect(compareSamuraiGrids(grids1, grids2)).toBe(true)
+        })
+
+        it('should return false for different Samurai grids', () => {
+            const grids1 = [[1, 2, 3], [4, 5, 6]]
+            const grids2 = [[1, 2, 3], [4, 5, 7]]
+            expect(compareSamuraiGrids(grids1, grids2)).toBe(false)
         })
     })
 
@@ -131,6 +163,65 @@ describe('Sudoku Test Utilities', () => {
             const originalSolution = [...solution]
             createTestPuzzle(solution, 30)
             expect(compareGrids(solution, originalSolution)).toBe(true)
+        })
+    })
+
+    describe('validateSamuraiOverlaps', () => {
+        it('should reject grids with wrong number of grids', () => {
+            const grids = [Array(81).fill(1), Array(81).fill(2)] // Only 2 grids instead of 5
+            expect(validateSamuraiOverlaps(grids)).toBe(false)
+        })
+
+        it('should validate proper overlap structure', () => {
+            // Create 5 grids with proper overlaps
+            const grids = [
+                Array(81).fill(1), // top-left
+                Array(81).fill(2), // top-right  
+                Array(81).fill(3), // center
+                Array(81).fill(4), // bottom-left
+                Array(81).fill(5)  // bottom-right
+            ]
+
+            // Set up proper overlaps manually for this test
+            // All overlaps need to match the center grid values
+
+            // Top-left (0) to Center (2): bottom-right of 0 = top-left of 2
+            for (let i = 0; i < 3; i++) {
+                for (let j = 0; j < 3; j++) {
+                    const centerPos = i * 9 + j // top-left of center
+                    const topLeftPos = (i + 6) * 9 + (j + 6) // bottom-right of top-left
+                    grids[0][topLeftPos] = grids[2][centerPos]
+                }
+            }
+
+            // Top-right (1) to Center (2): bottom-left of 1 = top-right of 2  
+            for (let i = 0; i < 3; i++) {
+                for (let j = 0; j < 3; j++) {
+                    const centerPos = i * 9 + (j + 6) // top-right of center
+                    const topRightPos = (i + 6) * 9 + j // bottom-left of top-right
+                    grids[1][topRightPos] = grids[2][centerPos]
+                }
+            }
+
+            // Bottom-left (3) to Center (2): top-right of 3 = bottom-left of 2
+            for (let i = 0; i < 3; i++) {
+                for (let j = 0; j < 3; j++) {
+                    const centerPos = (i + 6) * 9 + j // bottom-left of center
+                    const bottomLeftPos = i * 9 + (j + 6) // top-right of bottom-left
+                    grids[3][bottomLeftPos] = grids[2][centerPos]
+                }
+            }
+
+            // Bottom-right (4) to Center (2): top-left of 4 = bottom-right of 2
+            for (let i = 0; i < 3; i++) {
+                for (let j = 0; j < 3; j++) {
+                    const centerPos = (i + 6) * 9 + (j + 6) // bottom-right of center
+                    const bottomRightPos = i * 9 + j // top-left of bottom-right
+                    grids[4][bottomRightPos] = grids[2][centerPos]
+                }
+            }
+
+            expect(validateSamuraiOverlaps(grids)).toBe(true)
         })
     })
 
@@ -177,6 +268,18 @@ describe('Sudoku Test Utilities', () => {
         })
     })
 
+    describe('cloneSamuraiGrids', () => {
+        it('should create a deep copy of Samurai grids', () => {
+            const original = [[1, 2, 3], [4, 5, 6]]
+            const clone = cloneSamuraiGrids(original)
+            expect(compareSamuraiGrids(original, clone)).toBe(true)
+
+            // Modify clone and ensure original is unchanged
+            clone[0][0] = 99
+            expect(original[0][0]).toBe(1)
+        })
+    })
+
     describe('isGridComplete', () => {
         it('should return true for complete grid', () => {
             const completeGrid = generateKnownValidGrid()
@@ -187,6 +290,26 @@ describe('Sudoku Test Utilities', () => {
             const incompleteGrid = Array(81).fill(1)
             incompleteGrid[0] = 0
             expect(isGridComplete(incompleteGrid)).toBe(false)
+        })
+    })
+
+    describe('areSamuraiGridsComplete', () => {
+        it('should return true when all grids are complete', () => {
+            const grids = [
+                Array(81).fill(1),
+                Array(81).fill(2),
+                Array(81).fill(3)
+            ]
+            expect(areSamuraiGridsComplete(grids)).toBe(true)
+        })
+
+        it('should return false when any grid is incomplete', () => {
+            const grids = [
+                Array(81).fill(1),
+                Array(81).fill(0), // incomplete
+                Array(81).fill(3)
+            ]
+            expect(areSamuraiGridsComplete(grids)).toBe(false)
         })
     })
 })

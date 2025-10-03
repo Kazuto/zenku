@@ -1,3 +1,15 @@
+import type { 
+    DifficultyLevel, 
+    PuzzleType, 
+    TestSudokuGrid,
+    SamuraiTestGrid,
+    OverlapRegion,
+    GridRegion,
+    TestInput,
+    TestExpected,
+    SudokuTestCase
+} from "#shared/types/testing";
+
 /**
  * Validates if a Sudoku grid follows all Sudoku rules
  */
@@ -64,11 +76,26 @@ export const countClues = (grid: number[]): number => {
 };
 
 /**
+ * Counts total clues across multiple grids (for Samurai)
+ */
+export const countSamuraiClues = (grids: number[][]): number => {
+    return grids.reduce((total, grid) => total + countClues(grid), 0);
+};
+
+/**
  * Compares two grids for equality
  */
 export const compareGrids = (grid1: number[], grid2: number[]): boolean => {
     if (grid1.length !== grid2.length) return false;
     return grid1.every((cell, index) => cell === grid2[index]);
+};
+
+/**
+ * Compares two Samurai puzzles for equality
+ */
+export const compareSamuraiGrids = (grids1: number[][], grids2: number[][]): boolean => {
+    if (grids1.length !== grids2.length) return false;
+    return grids1.every((grid, index) => compareGrids(grid, grids2[index]));
 };
 
 /**
@@ -129,6 +156,55 @@ export const createTestPuzzle = (solution: number[], clues: number): number[] =>
 };
 
 /**
+ * Validates Samurai Sudoku overlap regions
+ */
+export const validateSamuraiOverlaps = (grids: number[][]): boolean => {
+    if (grids.length !== 5) return false;
+
+    // Define overlap mappings for Samurai layout
+    const overlaps = [
+        // Top-left (0) to Center (2): bottom-right of 0 = top-left of 2
+        { grid1: 0, grid2: 2, region1: { startRow: 6, startCol: 6 }, region2: { startRow: 0, startCol: 0 } },
+        // Top-right (1) to Center (2): bottom-left of 1 = top-right of 2
+        { grid1: 1, grid2: 2, region1: { startRow: 6, startCol: 0 }, region2: { startRow: 0, startCol: 6 } },
+        // Bottom-left (3) to Center (2): top-right of 3 = bottom-left of 2
+        { grid1: 3, grid2: 2, region1: { startRow: 0, startCol: 6 }, region2: { startRow: 6, startCol: 0 } },
+        // Bottom-right (4) to Center (2): top-left of 4 = bottom-right of 2
+        { grid1: 4, grid2: 2, region1: { startRow: 0, startCol: 0 }, region2: { startRow: 6, startCol: 6 } }
+    ];
+
+    // Check each overlap region
+    for (const overlap of overlaps) {
+        for (let i = 0; i < 3; i++) {
+            for (let j = 0; j < 3; j++) {
+                const pos1 = (overlap.region1.startRow + i) * 9 + (overlap.region1.startCol + j);
+                const pos2 = (overlap.region2.startRow + i) * 9 + (overlap.region2.startCol + j);
+
+                if (grids[overlap.grid1][pos1] !== grids[overlap.grid2][pos2]) {
+                    return false;
+                }
+            }
+        }
+    }
+
+    return true;
+};
+
+/**
+ * Validates that all individual grids in a Samurai puzzle are valid Sudoku grids
+ */
+export const validateSamuraiIndividualGrids = (grids: number[][]): boolean => {
+    return grids.every(grid => validateSudokuGrid(grid));
+};
+
+/**
+ * Complete Samurai puzzle validation
+ */
+export const validateSamuraiPuzzle = (grids: number[][]): boolean => {
+    return validateSamuraiIndividualGrids(grids) && validateSamuraiOverlaps(grids);
+};
+
+/**
  * Calculates puzzle statistics
  */
 export const calculatePuzzleStats = (puzzles: any[]): {
@@ -142,7 +218,11 @@ export const calculatePuzzleStats = (puzzles: any[]): {
     }
 
     const clueCounts = puzzles.map(puzzle => {
-        return countClues(puzzle.puzzle);
+        if (puzzle.type === "regular") {
+            return countClues(puzzle.puzzle);
+        } else {
+            return countSamuraiClues(puzzle.puzzle);
+        }
     });
 
     return {
@@ -161,8 +241,22 @@ export const cloneGrid = (grid: number[]): number[] => {
 };
 
 /**
+ * Creates a deep copy of Samurai grids
+ */
+export const cloneSamuraiGrids = (grids: number[][]): number[][] => {
+    return grids.map(grid => cloneGrid(grid));
+};
+
+/**
  * Checks if a grid is complete (no empty cells)
  */
 export const isGridComplete = (grid: number[]): boolean => {
     return !grid.includes(0);
+};
+
+/**
+ * Checks if all Samurai grids are complete
+ */
+export const areSamuraiGridsComplete = (grids: number[][]): boolean => {
+    return grids.every(grid => isGridComplete(grid));
 };

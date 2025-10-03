@@ -6,6 +6,8 @@ import type {
   PuzzleStats 
 } from "#shared/types/sudoku";
 
+import { ref } from "vue";
+
 export const useSudokuGenerator = () => {
   const puzzles = ref<AnyPuzzle[]>([]);
 
@@ -324,6 +326,7 @@ export const useSudokuGenerator = () => {
     // Internal functions (exposed for testing)
     generateCompleteSudoku,
     createPuzzle,
+    solveSudoku,
     generateSamuraiSudoku,
     createSamuraiPuzzle,
   };
