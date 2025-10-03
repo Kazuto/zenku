@@ -1,0 +1,6 @@
+/**
+ * Test fixtures index file
+ * Exports all test fixtures for easy importing
+ */
+
+export * from './sudoku-grids'
