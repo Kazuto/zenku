@@ -86,6 +86,12 @@ export default defineNuxtConfig({
     },
   },
 
+  // Path aliases
+  alias: {
+    "@": ".",
+    "@tests": "./tests",
+  },
+
   modules: [
     "@nuxt/eslint",
     "@nuxt/icon",

@@ -203,8 +203,7 @@ import { useSettings } from "~/composables/useSettings";
 import { useGenerationProgress } from "~/composables/useGenerationProgress";
 import { useSudokuGenerator } from "~/composables/useSudokuGenerator";
 import { usePDFExport } from "~/composables/usePDFExport";
-import type { PDFSettings } from "~/composables/usePDFExport";
-import type { PuzzleStats } from "~/composables/useSudokuGenerator";
+import type { PDFSettings, PuzzleStats } from "#shared/types/sudoku";
 
 // Use Nuxt composables with proper typing
 const { difficulty, puzzleCount, puzzlesPerPage, currentClues } = useSettings();

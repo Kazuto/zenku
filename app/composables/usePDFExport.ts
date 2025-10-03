@@ -1,18 +1,12 @@
-import type { DifficultyLevel } from "./useSettings";
-import type { SudokuPuzzle } from "./useSudokuGenerator";
-
-export interface PDFSettings {
-  difficulty: DifficultyLevel;
-  puzzleCount: number;
-  puzzlesPerPage: 1 | 2 | 4 | 6;
-}
-
-export interface PuzzleLayout {
-  cols: number;
-  rows: number;
-  size: number;
-  spacing: number;
-}
+import type {
+  DifficultyLevel,
+  PuzzleType,
+  AnyPuzzle,
+  SudokuPuzzle,
+  SamuraiSudokuPuzzle,
+  PDFSettings,
+  PuzzleLayout,
+} from "#shared/types/sudoku";
 
 // Extend jsPDF type for better TypeScript support
 declare global {
@@ -26,7 +20,7 @@ declare global {
 export const usePDFExport = () => {
   const isExporting = ref<boolean>(false);
 
-  // Draw a single Sudoku grid in PDF with proper type safety
+  // Draw a single regular Sudoku grid in PDF with proper type safety
   const drawSudokuGrid = (
     pdf: any,
     grid: number[],
@@ -63,6 +57,50 @@ export const usePDFExport = () => {
     }
   };
 
+  // Draw a Samurai Sudoku (5 overlapping grids) in PDF
+  const drawSamuraiSudoku = (
+    pdf: any,
+    grids: number[][],
+    x: number,
+    y: number,
+    gridSize: number,
+    fontSize: number = 8,
+  ): void => {
+    const cellSize = gridSize / 9;
+    const overlap = cellSize * 3; // 3x3 overlap size
+
+    // Calculate positions for 5 grids in Samurai layout
+    const positions = [
+      // Top-left grid (0)
+      { x: x, y: y },
+      // Top-right grid (1)
+      { x: x + gridSize - overlap, y: y },
+      // Center grid (2)
+      { x: x + (gridSize - overlap) / 2, y: y + (gridSize - overlap) / 2 },
+      // Bottom-left grid (3)
+      { x: x, y: y + gridSize - overlap },
+      // Bottom-right grid (4)
+      { x: x + gridSize - overlap, y: y + gridSize - overlap },
+    ];
+
+    // Draw each grid
+    for (let gridIndex = 0; gridIndex < 5; gridIndex++) {
+      const grid = grids[gridIndex];
+      const pos = positions[gridIndex];
+
+      if (grid && pos) {
+        drawSudokuGrid(
+          pdf,
+          grid,
+          pos.x,
+          pos.y,
+          overlap + cellSize * 3,
+          fontSize,
+        );
+      }
+    }
+  };
+
   // Add header to PDF page
   const addPageHeader = (
     pdf: any,
@@ -79,7 +117,15 @@ export const usePDFExport = () => {
   };
 
   // Calculate optimal layout for puzzles per page
-  const calculatePuzzleLayout = (puzzlesPerPage: number): PuzzleLayout => {
+  const calculatePuzzleLayout = (
+    puzzlesPerPage: number,
+    puzzleType: PuzzleType,
+  ): PuzzleLayout => {
+    if (puzzleType === "samurai") {
+      // Samurai puzzles are always 1 per page due to complexity
+      return { cols: 1, rows: 1, size: 200, spacing: 220 };
+    }
+
     switch (puzzlesPerPage) {
       case 1:
         return { cols: 1, rows: 1, size: 160, spacing: 200 };
@@ -87,8 +133,6 @@ export const usePDFExport = () => {
         return { cols: 1, rows: 2, size: 120, spacing: 140 };
       case 4:
         return { cols: 2, rows: 2, size: 80, spacing: 100 };
-      case 6:
-        return { cols: 2, rows: 3, size: 70, spacing: 80 };
       default:
         return { cols: 1, rows: 1, size: 160, spacing: 200 };
     }
@@ -96,7 +140,7 @@ export const usePDFExport = () => {
 
   // Generate PDF with puzzles and solutions
   const generatePDF = async (
-    puzzles: SudokuPuzzle[],
+    puzzles: AnyPuzzle[],
     settings: PDFSettings,
   ): Promise<any> => {
     if (!window.jspdf) {
@@ -108,7 +152,10 @@ export const usePDFExport = () => {
     try {
       const { jsPDF } = window.jspdf;
       const pdf = new jsPDF();
-      const layout = calculatePuzzleLayout(settings.puzzlesPerPage);
+      const layout = calculatePuzzleLayout(
+        settings.puzzlesPerPage,
+        settings.puzzleType,
+      );
 
       let currentPage = 1;
       let puzzleIndex = 0;
@@ -117,9 +164,13 @@ export const usePDFExport = () => {
       while (puzzleIndex < puzzles.length) {
         if (currentPage > 1) pdf.addPage();
 
+        const puzzleTypeLabel =
+          settings.puzzleType === "samurai"
+            ? "Samurai Sudoku"
+            : "Sudoku Puzzles";
         addPageHeader(
           pdf,
-          `Sudoku Puzzles - ${settings.difficulty.charAt(0).toUpperCase() + settings.difficulty.slice(1)} Level`,
+          `${puzzleTypeLabel} - ${settings.difficulty.charAt(0).toUpperCase() + settings.difficulty.slice(1)} Level`,
           Math.ceil((puzzleIndex + 1) / settings.puzzlesPerPage),
         );
 
@@ -131,15 +182,27 @@ export const usePDFExport = () => {
         for (let p = 0; p < puzzlesOnThisPage; p++) {
           const currentPuzzle = puzzles[puzzleIndex + p];
 
-          // Add proper null checking for currentPuzzle
-          if (currentPuzzle && currentPuzzle.puzzle) {
+          if (currentPuzzle) {
             // Calculate position based on layout
             const col = p % layout.cols;
             const row = Math.floor(p / layout.cols);
             const x = 20 + col * layout.spacing;
             const y = 40 + row * layout.spacing;
 
-            drawSudokuGrid(pdf, currentPuzzle.puzzle, x, y, layout.size);
+            if (currentPuzzle.type === "samurai") {
+              const samuraiPuzzle = currentPuzzle as SamuraiSudokuPuzzle;
+              drawSamuraiSudoku(
+                pdf,
+                samuraiPuzzle.puzzle,
+                x,
+                y,
+                layout.size,
+                6,
+              );
+            } else {
+              const regularPuzzle = currentPuzzle as SudokuPuzzle;
+              drawSudokuGrid(pdf, regularPuzzle.puzzle, x, y, layout.size);
+            }
 
             pdf.setFontSize(12);
             pdf.text(`Puzzle ${puzzleIndex + p + 1}`, x, y - 5);
@@ -151,7 +214,7 @@ export const usePDFExport = () => {
       }
 
       // Add solutions section
-      addSolutionsPages(pdf, puzzles);
+      addSolutionsPages(pdf, puzzles, settings.puzzleType);
 
       return pdf;
     } finally {
@@ -160,7 +223,11 @@ export const usePDFExport = () => {
   };
 
   // Add solutions pages with compact layout and proper type safety
-  const addSolutionsPages = (pdf: any, puzzles: SudokuPuzzle[]): void => {
+  const addSolutionsPages = (
+    pdf: any,
+    puzzles: AnyPuzzle[],
+    puzzleType: PuzzleType,
+  ): void => {
     pdf.addPage();
     addPageHeader(pdf, "Solutions");
 
@@ -173,33 +240,44 @@ export const usePDFExport = () => {
         addPageHeader(pdf, "Solutions", solutionPage);
       }
 
-      // 3 solutions per row, 4 rows per page
-      const solutionsPerRow = 3;
-      const rowsPerPage = 4;
+      if (puzzleType === "samurai") {
+        // Samurai solutions: 1 per page due to complexity
+        const currentSolution = puzzles[solutionIndex] as SamuraiSudokuPuzzle;
+        if (currentSolution && currentSolution.solution) {
+          drawSamuraiSudoku(pdf, currentSolution.solution, 20, 40, 150, 4);
 
-      for (
-        let row = 0;
-        row < rowsPerPage && solutionIndex < puzzles.length;
-        row++
-      ) {
+          pdf.setFontSize(10);
+          pdf.text(`Solution ${solutionIndex + 1}`, 20, 35);
+        }
+        solutionIndex++;
+      } else {
+        // Regular solutions: 3 per row, 4 rows per page
+        const solutionsPerRow = 3;
+        const rowsPerPage = 4;
+
         for (
-          let col = 0;
-          col < solutionsPerRow && solutionIndex < puzzles.length;
-          col++
+          let row = 0;
+          row < rowsPerPage && solutionIndex < puzzles.length;
+          row++
         ) {
-          const x = 20 + col * 60;
-          const y = 40 + row * 60;
+          for (
+            let col = 0;
+            col < solutionsPerRow && solutionIndex < puzzles.length;
+            col++
+          ) {
+            const x = 20 + col * 60;
+            const y = 40 + row * 60;
 
-          const currentSolution = puzzles[solutionIndex];
-          // Add proper null checking for solution
-          if (currentSolution && currentSolution.solution) {
-            drawSudokuGrid(pdf, currentSolution.solution, x, y, 50, 6);
+            const currentSolution = puzzles[solutionIndex] as SudokuPuzzle;
+            if (currentSolution && currentSolution.solution) {
+              drawSudokuGrid(pdf, currentSolution.solution, x, y, 50, 6);
 
-            pdf.setFontSize(8);
-            pdf.text(`Sol ${solutionIndex + 1}`, x, y - 2);
+              pdf.setFontSize(8);
+              pdf.text(`Sol ${solutionIndex + 1}`, x, y - 2);
+            }
+
+            solutionIndex++;
           }
-
-          solutionIndex++;
         }
       }
 
@@ -209,15 +287,17 @@ export const usePDFExport = () => {
 
   // Download PDF with given filename
   const downloadPDF = async (
-    puzzles: SudokuPuzzle[],
+    puzzles: AnyPuzzle[],
     settings: PDFSettings,
     customFilename?: string | null,
   ): Promise<boolean> => {
     try {
       const pdf = await generatePDF(puzzles, settings);
+      const puzzleTypePrefix =
+        settings.puzzleType === "samurai" ? "samurai-" : "";
       const filename =
         customFilename ||
-        `sudoku-${settings.difficulty}-${settings.puzzleCount}puzzles.pdf`;
+        `${puzzleTypePrefix}sudoku-${settings.difficulty}-${settings.puzzleCount}puzzles.pdf`;
       pdf.save(filename);
       return true;
     } catch (error) {
@@ -228,7 +308,7 @@ export const usePDFExport = () => {
 
   // Preview PDF (returns base64 data URL)
   const previewPDF = async (
-    puzzles: SudokuPuzzle[],
+    puzzles: AnyPuzzle[],
     settings: PDFSettings,
   ): Promise<string> => {
     try {
@@ -242,12 +322,12 @@ export const usePDFExport = () => {
 
   // Get estimated PDF file size in KB
   const estimateFileSize = (
-    puzzles: SudokuPuzzle[],
+    puzzles: AnyPuzzle[],
     settings: PDFSettings,
   ): number => {
     const baseSize = 50; // KB base size
-    const puzzleSize = 10; // KB per puzzle
-    const solutionSize = 5; // KB per solution
+    const puzzleSize = settings.puzzleType === "samurai" ? 25 : 10; // KB per puzzle (Samurai is larger)
+    const solutionSize = settings.puzzleType === "samurai" ? 15 : 5; // KB per solution
 
     return baseSize + puzzles.length * (puzzleSize + solutionSize);
   };
@@ -267,6 +347,7 @@ export const usePDFExport = () => {
 
     // Internal functions (exposed for advanced usage)
     drawSudokuGrid,
+    drawSamuraiSudoku,
     addPageHeader,
   };
 };

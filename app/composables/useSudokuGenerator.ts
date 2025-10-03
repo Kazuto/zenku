@@ -1,18 +1,13 @@
-export interface SudokuPuzzle {
-  id: number;
-  puzzle: number[];
-  solution: number[];
-  createdAt: string;
-}
-
-export interface PuzzleStats {
-  totalPuzzles: number;
-  averageClues: number;
-  createdAt?: string;
-}
+import type { 
+  PuzzleType, 
+  SudokuPuzzle, 
+  SamuraiSudokuPuzzle, 
+  AnyPuzzle, 
+  PuzzleStats 
+} from "#shared/types/sudoku";
 
 export const useSudokuGenerator = () => {
-  const puzzles = ref<SudokuPuzzle[]>([]);
+  const puzzles = ref<AnyPuzzle[]>([]);
 
   // Core Sudoku validation logic
   const isValid = (
@@ -125,24 +120,136 @@ export const useSudokuGenerator = () => {
     return puzzle;
   };
 
+  // Samurai Sudoku generation
+  const generateSamuraiSudoku = (): {
+    puzzle: number[][];
+    solution: number[][];
+  } => {
+    // Generate 5 complete grids
+    const grids = Array.from({ length: 5 }, () => generateCompleteSudoku());
+
+    // Apply overlapping constraints for Samurai pattern
+    // Grid layout: 0=top-left, 1=top-right, 2=center, 3=bottom-left, 4=bottom-right
+
+    // Overlap top-left (0) with center (2) - bottom-right of 0 = top-left of 2
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 3; j++) {
+        const centerGrid = grids[2];
+        const topLeftGrid = grids[0];
+        if (centerGrid && topLeftGrid) {
+          const value = centerGrid[i * 9 + j]; // Top-left of center
+          if (value !== undefined) {
+            topLeftGrid[(i + 6) * 9 + (j + 6)] = value; // Bottom-right of top-left
+          }
+        }
+      }
+    }
+
+    // Overlap top-right (1) with center (2) - bottom-left of 1 = top-right of 2
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 3; j++) {
+        const centerGrid = grids[2];
+        const topRightGrid = grids[1];
+        if (centerGrid && topRightGrid) {
+          const value = centerGrid[i * 9 + (j + 6)]; // Top-right of center
+          if (value !== undefined) {
+            topRightGrid[(i + 6) * 9 + j] = value; // Bottom-left of top-right
+          }
+        }
+      }
+    }
+
+    // Overlap bottom-left (3) with center (2) - top-right of 3 = bottom-left of 2
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 3; j++) {
+        const centerGrid = grids[2];
+        const bottomLeftGrid = grids[3];
+        if (centerGrid && bottomLeftGrid) {
+          const value = centerGrid[(i + 6) * 9 + j]; // Bottom-left of center
+          if (value !== undefined) {
+            bottomLeftGrid[i * 9 + (j + 6)] = value; // Top-right of bottom-left
+          }
+        }
+      }
+    }
+
+    // Overlap bottom-right (4) with center (2) - top-left of 4 = bottom-right of 2
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 3; j++) {
+        const centerGrid = grids[2];
+        const bottomRightGrid = grids[4];
+        if (centerGrid && bottomRightGrid) {
+          const value = centerGrid[(i + 6) * 9 + (j + 6)]; // Bottom-right of center
+          if (value !== undefined) {
+            bottomRightGrid[i * 9 + j] = value; // Top-left of bottom-right
+          }
+        }
+      }
+    }
+
+    return { solution: grids, puzzle: grids.map((grid) => [...grid]) };
+  };
+
+  // Create Samurai puzzle by removing numbers
+  const createSamuraiPuzzle = (
+    solution: number[][],
+    totalClues: number,
+  ): number[][] => {
+    const puzzle = solution.map((grid) => [...grid]);
+    const cluesPerGrid = Math.floor(totalClues / 5);
+
+    // Remove numbers from each grid
+    for (let gridIndex = 0; gridIndex < 5; gridIndex++) {
+      const positions = Array.from({ length: 81 }, (_, i) => i);
+      shuffleArray(positions);
+
+      const toRemove = 81 - cluesPerGrid;
+      const currentGrid = puzzle[gridIndex];
+
+      for (let i = 0; i < toRemove && i < positions.length; i++) {
+        const position = positions[i];
+        if (position !== undefined && currentGrid) {
+          currentGrid[position] = 0;
+        }
+      }
+    }
+
+    return puzzle;
+  };
+
   // Generate multiple puzzles with progress tracking
   const generatePuzzles = async (
     count: number,
     clues: number,
     onProgress?: () => void,
-  ): Promise<SudokuPuzzle[]> => {
+    puzzleType: PuzzleType = "regular",
+  ): Promise<AnyPuzzle[]> => {
     puzzles.value = [];
 
     for (let i = 0; i < count; i++) {
-      const solution = generateCompleteSudoku();
-      const puzzle = createPuzzle(solution, clues);
+      if (puzzleType === "samurai") {
+        const { solution } = generateSamuraiSudoku();
+        const puzzle = createSamuraiPuzzle(solution, clues);
 
-      puzzles.value.push({
-        id: i + 1,
-        puzzle: puzzle,
-        solution: solution,
-        createdAt: new Date().toISOString(),
-      });
+        puzzles.value.push({
+          id: i + 1,
+          puzzle: puzzle,
+          solution: solution,
+          createdAt: new Date().toISOString(),
+          type: "samurai",
+        } as SamuraiSudokuPuzzle);
+      } else {
+        const solution = generateCompleteSudoku();
+        const puzzle = createPuzzle(solution, clues);
+
+        puzzles.value.push({
+          id: i + 1,
+          puzzle: puzzle,
+          solution: solution,
+          createdAt: new Date().toISOString(),
+          type: "regular",
+        } as SudokuPuzzle);
+      }
 
       if (onProgress) onProgress();
 
@@ -176,13 +283,23 @@ export const useSudokuGenerator = () => {
   const getPuzzleStats = (): PuzzleStats | null => {
     if (puzzles.value.length === 0) return null;
 
+    let totalClues = 0;
+    puzzles.value.forEach((p) => {
+      if (p.type === "regular") {
+        totalClues += (p as SudokuPuzzle).puzzle.filter(
+          (cell) => cell !== 0,
+        ).length;
+      } else {
+        totalClues += (p as SamuraiSudokuPuzzle).puzzle.reduce(
+          (sum, grid) => sum + grid.filter((cell) => cell !== 0).length,
+          0,
+        );
+      }
+    });
+
     return {
       totalPuzzles: puzzles.value.length,
-      averageClues:
-        puzzles.value.reduce(
-          (sum, p) => sum + p.puzzle.filter((cell) => cell !== 0).length,
-          0,
-        ) / puzzles.value.length,
+      averageClues: totalClues / puzzles.value.length,
       createdAt: puzzles.value[0]?.createdAt,
     };
   };
@@ -207,5 +324,7 @@ export const useSudokuGenerator = () => {
     // Internal functions (exposed for testing)
     generateCompleteSudoku,
     createPuzzle,
+    generateSamuraiSudoku,
+    createSamuraiPuzzle,
   };
 };

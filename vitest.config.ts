@@ -1,6 +1,13 @@
 import { defineVitestConfig } from '@nuxt/test-utils/config'
+import { resolve } from 'path'
 
 export default defineVitestConfig({
+  resolve: {
+    alias: {
+      '@': resolve(__dirname, '.'),
+      '@tests': resolve(__dirname, './tests'),
+    },
+  },
   test: {
     environment: 'nuxt',
     globals: true,
