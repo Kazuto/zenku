@@ -31,6 +31,7 @@ describe('PDF Export Integration Tests', () => {
       save: vi.fn(),
       setLineWidth: vi.fn(),
       output: vi.fn(() => 'data:application/pdf;base64,mock-pdf-data'),
+      getTextWidth: vi.fn().mockReturnValue(5), // Mock text width for centering calculations
       internal: {
         pageSize: {
           getWidth: vi.fn(() => 210),

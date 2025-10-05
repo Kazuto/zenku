@@ -230,7 +230,7 @@ export const useSudokuGenerator = () => {
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       const grid = new Array(81).fill(0);
       
-      // First, copy the overlap region from center grid
+      // Step 1: Copy the overlap region from center grid
       for (let i = 0; i < 3; i++) {
         for (let j = 0; j < 3; j++) {
           const centerRow = overlap.targetStartRow + i;
@@ -248,38 +248,11 @@ export const useSudokuGenerator = () => {
         }
       }
       
-      // Fill diagonal boxes that don't conflict with overlap region
-      for (let boxRow = 0; boxRow < 9; boxRow += 3) {
-        for (let boxCol = 0; boxCol < 9; boxCol += 3) {
-          // Skip the overlap region
-          if (
-            boxRow === overlap.sourceStartRow &&
-            boxCol === overlap.sourceStartCol
-          ) {
-            continue;
-          }
-          
-          // Check if this box is completely empty
-          let isEmpty = true;
-          for (let i = 0; i < 3; i++) {
-            for (let j = 0; j < 3; j++) {
-              if (grid[(boxRow + i) * 9 + (boxCol + j)] !== 0) {
-                isEmpty = false;
-                break;
-              }
-            }
-            if (!isEmpty) break;
-          }
-          
-          if (isEmpty) {
-            fillBox(grid, boxRow, boxCol);
-          }
-        }
-      }
-      
-      // Try to solve the remaining cells
-      if (solveSudoku(grid)) {
-        return grid;
+      // Step 2: Try to solve the grid using backtracking
+      // The solveSudoku function will respect the pre-filled overlap region
+      const gridCopy = [...grid];
+      if (solveSudoku(gridCopy)) {
+        return gridCopy;
       }
     }
     
@@ -349,7 +322,7 @@ export const useSudokuGenerator = () => {
       const num = grid[i];
 
       // Skip empty cells
-      if (num === 0) continue;
+      if (num === 0 || num === undefined) continue;
 
       // Check if number is valid (1-9)
       if (num < 1 || num > 9) {
@@ -432,26 +405,64 @@ export const useSudokuGenerator = () => {
     return true;
   };
 
-  // Create Samurai puzzle by removing numbers
+  // Create Samurai puzzle by removing numbers (simplified approach)
   const createSamuraiPuzzle = (
     solution: number[][],
     totalClues: number,
   ): number[][] => {
+    // Input validation
+    if (!solution || solution.length !== 5) {
+      return Array.from({ length: 5 }, () => new Array(81).fill(0));
+    }
+    
     const puzzle = solution.map((grid) => [...grid]);
+    
+    // Simple approach: distribute clues evenly across grids
     const cluesPerGrid = Math.floor(totalClues / 5);
-
-    // Remove numbers from each grid
+    
+    // Remove clues from each grid independently
     for (let gridIndex = 0; gridIndex < 5; gridIndex++) {
+      const currentGrid = puzzle[gridIndex];
+      if (!currentGrid) continue;
+      
       const positions = Array.from({ length: 81 }, (_, i) => i);
       shuffleArray(positions);
-
-      const toRemove = 81 - cluesPerGrid;
-      const currentGrid = puzzle[gridIndex];
-
+      
+      const toRemove = Math.max(0, 81 - cluesPerGrid);
+      
       for (let i = 0; i < toRemove && i < positions.length; i++) {
         const position = positions[i];
-        if (position !== undefined && currentGrid) {
+        if (position !== undefined) {
           currentGrid[position] = 0;
+        }
+      }
+    }
+    
+    // Ensure overlap consistency by copying values between overlapping regions
+    const overlapRegions = getOverlapRegions();
+    
+    for (const overlap of overlapRegions) {
+      const sourceGrid = puzzle[overlap.sourceGrid];
+      const targetGrid = puzzle[overlap.targetGrid];
+      
+      if (!sourceGrid || !targetGrid) continue;
+      
+      // Copy values from target grid to source grid in overlap region
+      for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < 3; j++) {
+          const sourceRow = overlap.sourceStartRow + i;
+          const sourceCol = overlap.sourceStartCol + j;
+          const targetRow = overlap.targetStartRow + i;
+          const targetCol = overlap.targetStartCol + j;
+          
+          const sourceIndex = sourceRow * 9 + sourceCol;
+          const targetIndex = targetRow * 9 + targetCol;
+          
+          // Use the value from the target grid (center grid takes precedence)
+          const targetValue = targetGrid[targetIndex];
+          if (targetValue !== undefined) {
+            sourceGrid[sourceIndex] = targetValue;
+          }
         }
       }
     }

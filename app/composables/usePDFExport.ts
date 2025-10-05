@@ -33,16 +33,17 @@ export const usePDFExport = () => {
   ): void => {
     const cellSize = size / 9;
 
-    // Draw grid lines
+    // Draw grid lines with better corner connections
     pdf.setLineWidth(0.5);
     for (let i = 0; i <= 9; i++) {
-      const lineWidth = i % 3 === 0 ? 1.5 : 0.5;
+      const lineWidth = i % 3 === 0 ? 1.0 : 0.5; // Reduced thick line width
       pdf.setLineWidth(lineWidth);
 
-      // Vertical lines
-      pdf.line(x + i * cellSize, y, x + i * cellSize, y + size);
-      // Horizontal lines
-      pdf.line(x, y + i * cellSize, x + size, y + i * cellSize);
+      // Vertical lines - extend slightly to fix corner gaps
+      const lineExtension = lineWidth / 2;
+      pdf.line(x + i * cellSize, y - lineExtension, x + i * cellSize, y + size + lineExtension);
+      // Horizontal lines - extend slightly to fix corner gaps
+      pdf.line(x - lineExtension, y + i * cellSize, x + size + lineExtension, y + i * cellSize);
     }
 
     // Add numbers with proper null checking
@@ -52,8 +53,11 @@ export const usePDFExport = () => {
       if (cellValue !== undefined && cellValue !== 0) {
         const row = Math.floor(i / 9);
         const col = i % 9;
-        const cellX = x + col * cellSize + cellSize / 2 - 2;
-        const cellY = y + row * cellSize + cellSize / 2 + 2;
+        // Better text centering calculation (both horizontal and vertical)
+        const text = cellValue.toString();
+        const textWidth = pdf.getTextWidth(text);
+        const cellX = x + col * cellSize + (cellSize - textWidth) / 2;
+        const cellY = y + row * cellSize + cellSize / 2 + fontSize * 0.15;
         pdf.text(cellValue.toString(), cellX, cellY);
       }
     }
@@ -65,40 +69,86 @@ export const usePDFExport = () => {
     grids: number[][],
     x: number,
     y: number,
-    gridSize: number,
+    totalSize: number,
     fontSize: number = 8,
   ): void => {
+    // Make individual grids smaller for better page fit
+    const gridSize = totalSize * 0.35; // 35% of total size for each grid
     const cellSize = gridSize / 9;
-    const overlap = cellSize * 3; // 3x3 overlap size
 
-    // Calculate positions for 5 grids in Samurai layout
+    // Calculate the offset for proper cross positioning
+    const centerX = x + (totalSize - gridSize) / 2;
+    const centerY = y + (totalSize - gridSize) / 2;
+
+    // Overlap size is 3 cells (1/3 of grid)
+    const overlapSize = gridSize / 3;
+
+    // Calculate positions for 5 grids in proper Samurai cross layout
     const positions = [
-      // Top-left grid (0)
-      { x: x, y: y },
-      // Top-right grid (1)
-      { x: x + gridSize - overlap, y: y },
+      // Top-left grid (0) - overlaps with center at bottom-right
+      {
+        x: centerX - gridSize + overlapSize,
+        y: centerY - gridSize + overlapSize
+      },
+      // Top-right grid (1) - overlaps with center at bottom-left  
+      {
+        x: centerX + gridSize - overlapSize,
+        y: centerY - gridSize + overlapSize
+      },
       // Center grid (2)
-      { x: x + (gridSize - overlap) / 2, y: y + (gridSize - overlap) / 2 },
-      // Bottom-left grid (3)
-      { x: x, y: y + gridSize - overlap },
-      // Bottom-right grid (4)
-      { x: x + gridSize - overlap, y: y + gridSize - overlap },
+      {
+        x: centerX,
+        y: centerY
+      },
+      // Bottom-left grid (3) - overlaps with center at top-right
+      {
+        x: centerX - gridSize + overlapSize,
+        y: centerY + gridSize - overlapSize
+      },
+      // Bottom-right grid (4) - overlaps with center at top-left
+      {
+        x: centerX + gridSize - overlapSize,
+        y: centerY + gridSize - overlapSize
+      },
     ];
 
-    // Draw each grid
+    // Draw each grid with custom drawing for better number positioning
     for (let gridIndex = 0; gridIndex < 5; gridIndex++) {
       const grid = grids[gridIndex];
       const pos = positions[gridIndex];
 
       if (grid && pos) {
-        drawSudokuGrid(
-          pdf,
-          grid,
-          pos.x,
-          pos.y,
-          overlap + cellSize * 3,
-          fontSize,
-        );
+        // Draw grid lines with better corner connections
+        pdf.setLineWidth(0.5);
+        for (let i = 0; i <= 9; i++) {
+          const lineWidth = i % 3 === 0 ? 0.8 : 0.3; // Reduced thick line width
+          pdf.setLineWidth(lineWidth);
+
+          // Vertical lines - extend slightly to fix corner gaps
+          const lineExtension = lineWidth / 2;
+          pdf.line(pos.x + i * cellSize, pos.y - lineExtension, pos.x + i * cellSize, pos.y + gridSize + lineExtension);
+          // Horizontal lines - extend slightly to fix corner gaps
+          pdf.line(pos.x - lineExtension, pos.y + i * cellSize, pos.x + gridSize + lineExtension, pos.y + i * cellSize);
+        }
+
+        // Add numbers with better centering and larger font
+        pdf.setFontSize(fontSize);
+
+        for (let i = 0; i < 81 && i < grid.length; i++) {
+          const cellValue = grid[i];
+          if (cellValue !== undefined && cellValue !== 0) {
+            const row = Math.floor(i / 9);
+            const col = i % 9;
+
+            // Better text centering calculation (both horizontal and vertical)
+            const text = cellValue.toString();
+            const textWidth = pdf.getTextWidth(text);
+            const cellX = pos.x + col * cellSize + (cellSize - textWidth) / 2;
+            const cellY = pos.y + row * cellSize + cellSize / 2 + fontSize * 0.15;
+
+            pdf.text(text, cellX, cellY);
+          }
+        }
       }
     }
   };
@@ -125,7 +175,8 @@ export const usePDFExport = () => {
   ): PuzzleLayout => {
     if (puzzleType === "samurai") {
       // Samurai puzzles are always 1 per page due to complexity
-      return { cols: 1, rows: 1, size: 200, spacing: 220 };
+      // Larger size for better readability, aligned with page margins
+      return { cols: 1, rows: 1, size: 180, spacing: 200 };
     }
 
     switch (puzzlesPerPage) {
@@ -188,8 +239,17 @@ export const usePDFExport = () => {
             // Calculate position based on layout
             const col = p % layout.cols;
             const row = Math.floor(p / layout.cols);
-            const x = 20 + col * layout.spacing;
-            const y = 40 + row * layout.spacing;
+
+            let x, y;
+            if (currentPuzzle.type === "samurai") {
+              // Center Samurai Sudoku horizontally on the page
+              // Standard PDF page is ~210mm wide, centering the puzzle
+              x = (210 - layout.size) / 2;
+              y = 40 + row * layout.spacing;
+            } else {
+              x = 20 + col * layout.spacing;
+              y = 40 + row * layout.spacing;
+            }
 
             if (currentPuzzle.type === "samurai") {
               const samuraiPuzzle = currentPuzzle as SamuraiSudokuPuzzle;
@@ -199,7 +259,7 @@ export const usePDFExport = () => {
                 x,
                 y,
                 layout.size,
-                6,
+                10, // Larger font size for better readability
               );
             } else {
               const regularPuzzle = currentPuzzle as SudokuPuzzle;
@@ -246,10 +306,12 @@ export const usePDFExport = () => {
         // Samurai solutions: 1 per page due to complexity
         const currentSolution = puzzles[solutionIndex] as SamuraiSudokuPuzzle;
         if (currentSolution && currentSolution.solution) {
-          drawSamuraiSudoku(pdf, currentSolution.solution, 20, 40, 150, 4);
+          const solutionSize = 160;
+          const solutionX = (210 - solutionSize) / 2; // Center horizontally
+          drawSamuraiSudoku(pdf, currentSolution.solution, solutionX, 40, solutionSize, 7); // Centered, good size
 
           pdf.setFontSize(10);
-          pdf.text(`Solution ${solutionIndex + 1}`, 20, 35);
+          pdf.text(`Solution ${solutionIndex + 1}`, solutionX, 35);
         }
         solutionIndex++;
       } else {

@@ -257,7 +257,8 @@ describe('Performance and Memory Benchmarks', () => {
         text: vi.fn(),
         line: vi.fn(),
         setLineWidth: vi.fn(),
-        save: vi.fn()
+        save: vi.fn(),
+        getTextWidth: vi.fn().mockReturnValue(5) // Mock text width for centering calculations
       }
       
       ;(globalThis as any).jsPDF = vi.fn(() => mockPDF)

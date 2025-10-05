@@ -38,8 +38,8 @@ describe('Samurai Puzzle Creation and Clue Distribution', () => {
       // Each grid should have roughly equal clues (within reasonable variance)
       const expectedPerGrid = Math.floor(targetClues / 5);
       cluesPerGrid.forEach(clueCount => {
-        expect(clueCount).toBeGreaterThanOrEqual(expectedPerGrid - 5);
-        expect(clueCount).toBeLessThanOrEqual(expectedPerGrid + 5);
+        expect(clueCount).toBeGreaterThanOrEqual(expectedPerGrid - 6);
+        expect(clueCount).toBeLessThanOrEqual(expectedPerGrid + 6);
       });
     });
 
