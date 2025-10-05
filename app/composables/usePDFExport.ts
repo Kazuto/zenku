@@ -1,3 +1,5 @@
+import { ref, readonly } from "vue";
+
 import type {
   DifficultyLevel,
   PuzzleType,
