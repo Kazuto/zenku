@@ -1,6 +1,4 @@
 import type { 
-    DifficultyLevel, 
-    PuzzleType, 
     TestSudokuGrid,
     SamuraiTestGrid,
     OverlapRegion,
@@ -8,7 +6,8 @@ import type {
     TestInput,
     TestExpected,
     SudokuTestCase
-} from "../../shared/types/testing";
+} from "#shared/types/testing";
+import type { DifficultyLevel, PuzzleType } from "#shared/types/sudoku";
 
 /**
  * Validates if a Sudoku grid follows all Sudoku rules

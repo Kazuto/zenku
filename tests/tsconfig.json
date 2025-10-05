@@ -10,15 +10,28 @@
     "skipLibCheck": true,
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
-    "forceConsistentCasingInFileNames": true
+    "forceConsistentCasingInFileNames": true,
+    "paths": {
+      "~": ["../app"],
+      "~/*": ["../app/*"],
+      "@": [".."],
+      "@/*": ["../*"],
+      "#shared": ["../shared"],
+      "#shared/*": ["../shared/*"],
+      "@tests": ["."],
+      "@tests/*": ["./*"]
+    }
   },
   "include": [
     "./**/*",
     "../app/**/*",
-    "../types/**/*"
+    "../shared/**/*",
+    "../*.d.ts"
   ],
   "exclude": [
     "node_modules",
-    "dist"
+    "dist",
+    "../node_modules",
+    "../.nuxt"
   ]
 }
